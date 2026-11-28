@@ -243,20 +243,30 @@
 .life-fallback-grid .life-alive {
   background: var(--accent);
 }
+/* The canvas grows past the stage so the turning board is never cut off. A
+   turned board can overlap the header and the content below on purpose; text
+   that is positioned above it stays on top. The stage takes all input, so the
+   extra canvas area does not block the page. */
 [data-life-stage] canvas {
   position: absolute;
-  inset: 0;
+  top: calc(-1 * var(--life-bleed, 0px));
+  left: 0;
   display: block;
   width: 100%;
-  height: 100%;
+  height: calc(100% + 2 * var(--life-bleed, 0px));
+  pointer-events: none;
+}
+[data-life-stage][data-editing] {
+  touch-action: none;
+}
+[data-life-stage][data-editing='false'] {
   cursor: grab;
 }
-[data-life-stage] canvas:active {
+[data-life-stage][data-editing='false']:active {
   cursor: grabbing;
 }
-[data-life-stage][data-editing='true'] canvas {
+[data-life-stage][data-editing='true'] {
   cursor: crosshair;
-  touch-action: none;
 }
 .life-intro {
   left: var(--board-center-x, 50%);

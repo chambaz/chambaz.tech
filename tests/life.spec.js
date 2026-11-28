@@ -168,7 +168,7 @@ test('drawing stays paused during a stroke and starts on release', async ({
   await expect(label).toHaveText('0 cells drawn')
   await expect(page.locator('[data-life-intro]')).toBeVisible()
   await expect(page.locator('#life figcaption')).toBeHidden()
-  const rect = await page.locator('[data-life-stage] canvas').boundingBox()
+  const rect = await page.locator('[data-life-stage]').boundingBox()
   const x = rect.x + rect.width * 0.65
   const y = rect.y + rect.height * 0.5
   await page.mouse.move(x, y)
@@ -190,12 +190,12 @@ test('the idle board rotates, holds still while drawing, and respects reduced mo
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.goto('/')
-  const canvas = page.locator('[data-life-stage] canvas')
+  const stage = page.locator('[data-life-stage]')
   await expect(page.locator('[data-life-generation]')).toHaveText(
     '0 cells drawn',
   )
-  await expect(page.locator('[data-life-stage]')).toHaveCSS('opacity', '1')
-  const rect = await canvas.boundingBox()
+  await expect(stage).toHaveCSS('opacity', '1')
+  const rect = await stage.boundingBox()
   const snapshot = () => page.screenshot({ clip: rect })
   const initial = await snapshot()
   await page.waitForTimeout(600)
@@ -229,17 +229,17 @@ test('mouse reset leaves no keyboard cell selector on the empty board', async ({
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   await expect(page.locator('[data-life-intro]')).toBeVisible()
-  const canvas = page.locator('[data-life-stage] canvas')
-  const original = await canvas.screenshot()
-  const rect = await canvas.boundingBox()
+  const stage = page.locator('[data-life-stage]')
+  const original = await stage.screenshot()
+  const rect = await stage.boundingBox()
   await page.mouse.click(rect.x + rect.width * 0.65, rect.y + rect.height * 0.5)
   await page
     .getByRole('button', { name: 'Start a new Game of Life world' })
     .click()
   await expect(page.locator('[data-life-intro]')).toBeVisible()
-  expect((await canvas.screenshot()).equals(original)).toBe(true)
+  expect((await stage.screenshot()).equals(original)).toBe(true)
   await page.keyboard.press('ArrowRight')
-  expect((await canvas.screenshot()).equals(original)).toBe(false)
+  expect((await stage.screenshot()).equals(original)).toBe(false)
 })
 
 test('WebGL failure leaves a static grid and useful page', async ({ page }) => {
@@ -261,7 +261,7 @@ test('WebGL failure leaves a static grid and useful page', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 })
 
-test('the grid rotates and resets but cannot pan or zoom', async ({ page }) => {
+test('the grid turns freely and resets but cannot zoom', async ({ page }) => {
   // Software-rendered WebGL stays active during these image comparisons.
   test.setTimeout(60_000)
   await page.setViewportSize({ width: 1440, height: 1000 })
@@ -272,8 +272,9 @@ test('the grid rotates and resets but cannot pan or zoom', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Random seed', exact: true }).click()
   await page.evaluate(() => document.fonts.ready)
-  const canvas = page.locator('[data-life-stage] canvas')
-  const rect = await canvas.boundingBox()
+  // Compare the stage box: the canvas extends past it and includes the
+  // stage's keyboard focus ring.
+  const rect = await page.locator('[data-life-stage]').boundingBox()
   const snapshot = () => page.screenshot({ clip: rect })
   const original = await snapshot()
   const x = rect.x + rect.width / 2
@@ -286,15 +287,15 @@ test('the grid rotates and resets but cannot pan or zoom', async ({ page }) => {
   await page.locator('[data-life-stage]').focus()
   await page.keyboard.press('Home')
   expect((await snapshot()).equals(original)).toBe(true)
+  // A long vertical drag turns the board past upside down.
   await page.mouse.move(x, y)
-  await page.keyboard.down('Shift')
   await page.mouse.down()
-  await page.mouse.move(x + 60, y, { steps: 5 })
+  await page.mouse.move(x, y + 700, { steps: 4 })
   await page.mouse.up()
-  await page.keyboard.up('Shift')
-  expect((await snapshot()).equals(original)).toBe(true)
+  expect((await snapshot()).equals(original)).toBe(false)
   await page.locator('[data-life-stage]').focus()
   await page.keyboard.press('Home')
+  expect((await snapshot()).equals(original)).toBe(true)
   await page.mouse.move(x, y)
   await page.mouse.wheel(0, -200)
   expect((await snapshot()).equals(original)).toBe(true)
@@ -303,6 +304,122 @@ test('the grid rotates and resets but cannot pan or zoom', async ({ page }) => {
   expect((await snapshot()).equals(original)).toBe(true)
   await page.keyboard.press('ArrowRight')
   expect((await snapshot()).equals(original)).toBe(false)
+})
+
+test('the canvas extends past the stage without taking its input', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.goto('/')
+  const stage = page.locator('[data-life-stage]')
+  const canvas = stage.locator('canvas')
+  await expect(page.locator('[data-life-intro]')).toBeVisible()
+  const stageBox = await stage.boundingBox()
+  const canvasBox = await canvas.boundingBox()
+  expect(canvasBox.height).toBeGreaterThan(stageBox.height)
+  expect(canvasBox.y).toBeLessThan(stageBox.y)
+  await expect(canvas).toHaveCSS('pointer-events', 'none')
+})
+
+test('Home eases a turned board back to the default view', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.addInitScript(() => {
+    Math.random = () => 0.9
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Random seed', exact: true }).click()
+  const stage = page.locator('[data-life-stage]')
+  const rect = await stage.boundingBox()
+  const snapshot = () => page.screenshot({ clip: rect })
+  async function turnAway() {
+    await stage.focus()
+    for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowDown')
+  }
+  await turnAway()
+  // A pressed pointer pauses auto-rotation but not the return.
+  await page.mouse.move(rect.x + rect.width * 0.65, rect.y + rect.height / 2)
+  await page.mouse.down()
+  await stage.focus()
+  const turned = await snapshot()
+  await page.keyboard.press('Home')
+  await expect.poll(async () => (await snapshot()).equals(turned)).toBe(false)
+  // Software WebGL draws a few frames a second, so compare frames apart.
+  await expect
+    .poll(
+      async () => {
+        const before = await snapshot()
+        await page.waitForTimeout(750)
+        return before.equals(await snapshot())
+      },
+      { timeout: 20_000 },
+    )
+    .toBe(true)
+  const eased = await snapshot()
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await stage.focus()
+  await page.keyboard.press('Home')
+  expect((await snapshot()).equals(eased)).toBe(true)
+  await page.mouse.up()
+  // Reduced motion during a return finishes it at once.
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await turnAway()
+  await page.keyboard.press('Home')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect.poll(async () => (await snapshot()).equals(eased)).toBe(true)
+})
+
+test('the underside of the board shows the same world', async ({ page }) => {
+  test.setTimeout(60_000)
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.addInitScript(() => {
+    Math.random = () => 0.9
+  })
+  const stage = page.locator('[data-life-stage]')
+  const label = page.locator('[data-life-generation]')
+  // Turn the board upside down and capture the middle of its underside, where
+  // the board itself hides any cells on the top face.
+  async function underside() {
+    await expect(label).toContainText('Generation')
+    const rect = await stage.boundingBox()
+    // A drag of the stage height divided by 1.3 turns the board half a turn.
+    const x = rect.x + rect.width * 0.65
+    await page.mouse.move(x, rect.y + 20)
+    await page.mouse.down()
+    await page.mouse.move(x, rect.y + 20 + rect.height / 1.3, { steps: 2 })
+    await page.mouse.up()
+    const [centerX, centerY] = await stage.evaluate((element) => {
+      const style = getComputedStyle(element)
+      return ['--board-center-x', '--board-center-y'].map(
+        (name) => parseFloat(style.getPropertyValue(name)) / 100,
+      )
+    })
+    return page.screenshot({
+      clip: {
+        x: rect.x + rect.width * centerX - 80,
+        y: rect.y + rect.height * centerY - 80,
+        width: 160,
+        height: 160,
+      },
+    })
+  }
+  // Every random cell is dead, so this world is empty.
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Random seed', exact: true }).click()
+  const empty = await underside()
+  // Draw a block, a still life, on the four cells at the center of the board.
+  // It stays until the settled world reseeds three seconds later.
+  await page.goto('/')
+  await expect(page.locator('[data-life-intro]')).toBeVisible()
+  await stage.focus()
+  for (const key of ['Enter', 'ArrowRight', 'Enter', 'ArrowDown', 'Enter'])
+    await page.keyboard.press(key)
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('Enter')
+  const block = await underside()
+  expect(block.equals(empty)).toBe(false)
 })
 
 test('a lost graphics context switches back to the static grid', async ({

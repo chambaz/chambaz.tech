@@ -1,6 +1,10 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+
+const ROTATE_SPEED = 0.65
+const KEYBOARD_STEP = 0.1
+const AUTO_ROTATE_SPEED = (2 * Math.PI) / 240
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 
 export function createScene(host, width, height, onLost, onPaint, onDrawing) {
   const renderer = new THREE.WebGLRenderer({
@@ -30,27 +34,37 @@ export function createScene(host, width, height, onLost, onPaint, onDrawing) {
   camera.position.set(24 * scale, 30 * scale, 32 * scale)
   camera.lookAt(0, 0, 0)
   camera.updateMatrixWorld()
+  // The camera never moves: the board turns in front of it.
+  const screenRight = new THREE.Vector3()
+  const screenUp = new THREE.Vector3()
+  camera.matrixWorld.extractBasis(screenRight, screenUp, new THREE.Vector3())
   const group = new THREE.Group()
   scene.add(group)
 
-  const geometry = new RoundedBoxGeometry(0.82, 1, 0.82, 2, 0.035)
+  // One bevel segment keeps the doubled cell count as cheap to draw as the
+  // single-sided board was; the bevel is too small to show more detail.
+  const geometry = new RoundedBoxGeometry(0.82, 1, 0.82, 1, 0.035)
   const material = new THREE.MeshStandardMaterial({
     roughness: 0.85,
     metalness: 0.05,
   })
-  const mesh = new THREE.InstancedMesh(geometry, material, width * height)
+  // The board is centered on the origin. Each cell rises from both faces.
+  const baseDepth = 0.35
+  const boardDepth = 0.9
+  const liveHeight = 0.78
+  const surface = boardDepth / 2
+  const cellTop = surface + baseDepth
+  const reach = cellTop + liveHeight
+  const radius = Math.hypot(width / 2, height / 2, reach)
+
+  const count = width * height
+  const mesh = new THREE.InstancedMesh(geometry, material, count * 2)
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
   mesh.castShadow = true
   mesh.receiveShadow = true
   // Matrices change height, but the board always remains inside this bounding sphere.
-  mesh.boundingSphere = new THREE.Sphere(
-    new THREE.Vector3(),
-    Math.hypot(width, height),
-  )
+  mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), radius)
   group.add(mesh)
-
-  const baseDepth = 0.35
-  const boardDepth = 0.9
   const floorGeometry = new RoundedBoxGeometry(
     width,
     boardDepth,
@@ -63,7 +77,6 @@ export function createScene(host, width, height, onLost, onPaint, onDrawing) {
     metalness: 0.05,
   })
   const floor = new THREE.Mesh(floorGeometry, floorMaterial)
-  floor.position.y = -baseDepth - boardDepth / 2
   floor.receiveShadow = true
   group.add(floor)
 
@@ -93,7 +106,7 @@ export function createScene(host, width, height, onLost, onPaint, onDrawing) {
   let viewport = host.getBoundingClientRect()
   const corners = []
   for (const x of [-width / 2, width / 2]) {
-    for (const y of [-baseDepth - boardDepth, 1]) {
+    for (const y of [-reach, reach]) {
       for (const z of [-height / 2, height / 2])
         corners.push(new THREE.Vector3(x, y, z))
     }
@@ -141,26 +154,26 @@ export function createScene(host, width, height, onLost, onPaint, onDrawing) {
     projected.set(0, 0, 0).project(camera)
     host.style.setProperty('--board-center-x', `${(projected.x + 1) * 50}%`)
     host.style.setProperty('--board-center-y', `${(1 - projected.y) * 50}%`)
+    // Grow the canvas above and below the stage until the board fits at any
+    // angle. The board keeps its size; only the drawing area grows. The board
+    // is centered vertically in the view, so the growth is the same both ways.
+    const unitsPerPixel = (2 * halfHeight) / h
+    const bleed = Math.max(0, Math.ceil((radius - halfHeight) / unitsPerPixel))
+    camera.top += bleed * unitsPerPixel
+    camera.bottom -= bleed * unitsPerPixel
+    camera.updateProjectionMatrix()
+    host.style.setProperty('--life-bleed', `${bleed}px`)
+    renderer.setSize(w, h + 2 * bleed, false)
   }
 
-  const controls = new OrbitControls(camera, renderer.domElement)
-  controls.enablePan = false
-  controls.enableZoom = false
-  controls.mouseButtons = {
-    LEFT: THREE.MOUSE.ROTATE,
-    MIDDLE: null,
-    RIGHT: null,
-  }
-  controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: null }
-  controls.minPolarAngle = Math.PI / 36
-  controls.maxPolarAngle = Math.PI * 0.45
-  controls.rotateSpeed = 0.65
-  controls.autoRotateSpeed = 0.25
-  // Direct manipulation has no momentum.
-  controls.enableDamping = false
-  controls.saveState()
   let editing = false
   let pointerId = null
+  let dragX = 0
+  let dragY = 0
+  let returning = false
+  const home = new THREE.Quaternion()
+  const turnStep = new THREE.Quaternion()
+  const toLocal = new THREE.Matrix4()
   const activePointers = new Set()
   let keyboardIdleAt = 0
   let paintValue = 1
@@ -168,7 +181,7 @@ export function createScene(host, width, height, onLost, onPaint, onDrawing) {
   let selected = Math.floor(height / 2) * width + Math.floor(width / 2)
   const raycaster = new THREE.Raycaster()
   const pointer = new THREE.Vector2()
-  const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
+  const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -cellTop)
   const hit = new THREE.Vector3()
   const cursorGeometry = new THREE.BoxGeometry(0.95, 0.04, 0.95)
   const cursorMaterial = new THREE.MeshBasicMaterial({
@@ -177,13 +190,13 @@ export function createScene(host, width, height, onLost, onPaint, onDrawing) {
   })
   const cursor = new THREE.Mesh(cursorGeometry, cursorMaterial)
   cursor.visible = false
-  scene.add(cursor)
+  group.add(cursor)
 
   function selectCell(index) {
     selected = index
     cursor.position.set(
       (index % width) - (width - 1) / 2,
-      0.85,
+      cellTop + 0.85,
       Math.floor(index / width) - (height - 1) / 2,
     )
     host.setAttribute(
@@ -198,30 +211,58 @@ export function createScene(host, width, height, onLost, onPaint, onDrawing) {
       1 - ((event.clientY - rect.top) / rect.height) * 2,
     )
     raycaster.setFromCamera(pointer, camera)
+    // The idle board spins while drawing, so hit test in board space.
+    group.updateMatrixWorld()
+    raycaster.ray.applyMatrix4(toLocal.copy(group.matrixWorld).invert())
     if (!raycaster.ray.intersectPlane(plane, hit)) return null
     const x = Math.floor(hit.x + width / 2)
     const z = Math.floor(hit.z + height / 2)
     return x >= 0 && x < width && z >= 0 && z < height ? z * width + x : null
   }
+  function turn(yaw, pitch) {
+    returning = false
+    group.quaternion
+      .premultiply(turnStep.setFromAxisAngle(screenUp, yaw))
+      .premultiply(turnStep.setFromAxisAngle(screenRight, pitch))
+      .normalize()
+    draw()
+  }
   function pointerDown(event) {
+    // The stage also holds the intro and its button; only drags on the board count.
+    if (event.target !== host) return
     activePointers.add(event.pointerId)
     if (cursor.visible) {
       cursor.visible = false
       draw()
     }
-    if (!editing || pointerId !== null || event.button !== 0) return
+    if (pointerId !== null || event.button !== 0) return
+    if (!editing) {
+      event.preventDefault()
+      pointerId = event.pointerId
+      host.setPointerCapture(pointerId)
+      dragX = event.clientX
+      dragY = event.clientY
+      return
+    }
     const index = cellAt(event)
     if (index === null) return
     event.preventDefault()
     onDrawing('start')
     pointerId = event.pointerId
-    renderer.domElement.setPointerCapture(pointerId)
+    host.setPointerCapture(pointerId)
     previousCell = index
     selectCell(index)
     paintValue = onPaint(index)
   }
   function pointerMove(event) {
-    if (!editing || event.pointerId !== pointerId) return
+    if (event.pointerId !== pointerId) return
+    if (!editing) {
+      const speed = (2 * Math.PI * ROTATE_SPEED) / viewport.height
+      turn((event.clientX - dragX) * speed, (event.clientY - dragY) * speed)
+      dragX = event.clientX
+      dragY = event.clientY
+      return
+    }
     const index = cellAt(event)
     if (index === null) {
       previousCell = null
@@ -244,24 +285,35 @@ export function createScene(host, width, height, onLost, onPaint, onDrawing) {
     selectCell(index)
   }
   function pointerEnd() {
-    if (pointerId !== null && renderer.domElement.hasPointerCapture(pointerId))
-      renderer.domElement.releasePointerCapture(pointerId)
+    if (pointerId !== null && host.hasPointerCapture(pointerId))
+      host.releasePointerCapture(pointerId)
     pointerId = null
     previousCell = null
   }
-  function pointerUp(event) {
+  // Ends the tracked drag on pointerup, pointercancel, or lost capture. Events
+  // from other pointers, such as a second finger or the intro button, are ignored.
+  function pointerRelease(event) {
     if (event.pointerId !== pointerId) return
+    const drawing = editing
     pointerEnd()
-    onDrawing('end')
+    if (drawing) onDrawing('end')
   }
   function releaseInteraction(event) {
     activePointers.delete(event.pointerId)
   }
+  // The animation loop renders after each call.
   function rotate(delta) {
+    if (returning) {
+      group.quaternion.slerp(home, 1 - Math.exp(-delta * 8))
+      if (group.quaternion.angleTo(home) < 0.001) {
+        group.quaternion.copy(home)
+        returning = false
+      }
+      return
+    }
     if (activePointers.size || performance.now() < keyboardIdleAt) return
-    controls.autoRotate = true
-    controls.update(delta)
-    controls.autoRotate = false
+    // Spin about the board's own axis, whichever way up it is.
+    group.rotateY(AUTO_ROTATE_SPEED * delta)
   }
   function keyup(event) {
     if (
@@ -281,7 +333,6 @@ export function createScene(host, width, height, onLost, onPaint, onDrawing) {
   function setEditing(value) {
     pointerEnd()
     editing = value
-    controls.enabled = !value
     host.dataset.editing = String(value)
     cursor.visible = value && host.matches(':focus-visible')
     if (value) selectCell(selected)
@@ -296,29 +347,32 @@ export function createScene(host, width, height, onLost, onPaint, onDrawing) {
     cursor.visible = false
     draw()
   }
-  renderer.domElement.addEventListener('pointerdown', pointerDown)
-  renderer.domElement.addEventListener('pointermove', pointerMove)
-  renderer.domElement.addEventListener('pointerup', pointerUp)
-  renderer.domElement.addEventListener('pointercancel', pointerEnd)
-  renderer.domElement.addEventListener('lostpointercapture', pointerEnd)
-  renderer.domElement.addEventListener('lostpointercapture', releaseInteraction)
+  host.addEventListener('pointerdown', pointerDown)
+  host.addEventListener('pointermove', pointerMove)
+  host.addEventListener('pointerup', pointerRelease)
+  host.addEventListener('pointercancel', pointerRelease)
+  host.addEventListener('lostpointercapture', pointerRelease)
   window.addEventListener('pointerup', releaseInteraction)
   window.addEventListener('pointercancel', releaseInteraction)
   host.addEventListener('focus', focus)
   host.addEventListener('blur', blur)
   host.addEventListener('keyup', keyup)
+  // The animation loop stops calling rotate() under reduced motion, so finish
+  // any return to the default view at once.
+  function motionChanged() {
+    if (reducedMotion.matches && returning) resetView()
+  }
+  reducedMotion.addEventListener('change', motionChanged)
   function draw() {
     if (!lost && !disposed) {
       renderer.render(scene, camera)
     }
   }
-  function controlsChanged() {
-    // The animation loop renders after automatic rotation and cell updates.
-    if (!controls.autoRotate) draw()
-  }
-  controls.addEventListener('change', controlsChanged)
-  function resetView() {
-    controls.reset()
+  function resetView(animate = false) {
+    returning = animate
+    if (animate) return
+    group.quaternion.copy(home)
+    draw()
   }
   function keydown(event) {
     if (event.target !== host) return
@@ -356,32 +410,21 @@ export function createScene(host, width, height, onLost, onPaint, onDrawing) {
       }
       return
     }
-    const directions = {
-      ArrowLeft: -1,
-      ArrowRight: 1,
-      ArrowUp: -1,
-      ArrowDown: 1,
+    // Arrow keys roll the board the same way as a drag in that direction.
+    const turns = {
+      ArrowLeft: [-KEYBOARD_STEP, 0],
+      ArrowRight: [KEYBOARD_STEP, 0],
+      ArrowUp: [0, -KEYBOARD_STEP],
+      ArrowDown: [0, KEYBOARD_STEP],
     }
-    if (event.key in directions) {
+    if (event.key in turns) {
       event.preventDefault()
-      const offset = camera.position.clone().sub(controls.target)
-      const position = new THREE.Spherical().setFromVector3(offset)
-      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
-        position.theta += directions[event.key] * 0.1
-      else
-        position.phi = THREE.MathUtils.clamp(
-          position.phi + directions[event.key] * 0.1,
-          controls.minPolarAngle,
-          controls.maxPolarAngle,
-        )
-      camera.position
-        .copy(controls.target)
-        .add(offset.setFromSpherical(position))
-      controls.update()
+      turn(...turns[event.key])
     }
     if (event.key === 'Home') {
       event.preventDefault()
-      resetView()
+      // The animation loop only runs the return when motion is allowed.
+      resetView(!reducedMotion.matches)
     }
   }
   host.addEventListener('keydown', keydown)
@@ -399,22 +442,29 @@ export function createScene(host, width, height, onLost, onPaint, onDrawing) {
     const { width: w, height: h } = viewport
     if (!w || !h) return
     frameBoard()
-    renderer.setSize(w, h, false)
   }
   function render(levels) {
     if (lost || disposed) return
     for (let i = 0; i < levels.length; i++) {
       const level = levels[i]
-      const cellHeight = baseDepth + level * 0.78
-      matrix.position.set(
-        (i % width) - (width - 1) / 2,
-        cellHeight / 2 - baseDepth,
-        Math.floor(i / width) - (height - 1) / 2,
-      )
+      const cellHeight = baseDepth + level * liveHeight
+      const offset = surface + cellHeight / 2
+      color.copy(dead).lerp(alive, level)
       matrix.scale.set(1, cellHeight, 1)
-      matrix.updateMatrix()
-      mesh.setMatrixAt(i, matrix.matrix)
-      mesh.setColorAt(i, color.copy(dead).lerp(alive, level))
+      // Instance i stands on the top face; instance count + i mirrors it below.
+      for (const [index, y] of [
+        [i, offset],
+        [count + i, -offset],
+      ]) {
+        matrix.position.set(
+          (i % width) - (width - 1) / 2,
+          y,
+          Math.floor(i / width) - (height - 1) / 2,
+        )
+        matrix.updateMatrix()
+        mesh.setMatrixAt(index, matrix.matrix)
+        mesh.setColorAt(index, color)
+      }
     }
     mesh.instanceMatrix.needsUpdate = true
     mesh.instanceColor.needsUpdate = true
@@ -444,21 +494,18 @@ export function createScene(host, width, height, onLost, onPaint, onDrawing) {
       host.removeEventListener('blur', blur)
       host.removeEventListener('keyup', keyup)
       pointerEnd()
-      renderer.domElement.removeEventListener('pointerdown', pointerDown)
-      renderer.domElement.removeEventListener('pointermove', pointerMove)
-      renderer.domElement.removeEventListener('pointerup', pointerUp)
-      renderer.domElement.removeEventListener('pointercancel', pointerEnd)
-      renderer.domElement.removeEventListener('lostpointercapture', pointerEnd)
-      renderer.domElement.removeEventListener(
-        'lostpointercapture',
-        releaseInteraction,
-      )
+      host.removeEventListener('pointerdown', pointerDown)
+      host.removeEventListener('pointermove', pointerMove)
+      host.removeEventListener('pointerup', pointerRelease)
+      host.removeEventListener('pointercancel', pointerRelease)
+      host.removeEventListener('lostpointercapture', pointerRelease)
+      reducedMotion.removeEventListener('change', motionChanged)
+      delete host.dataset.editing
+      host.style.removeProperty('--life-bleed')
       window.removeEventListener('pointerup', releaseInteraction)
       window.removeEventListener('pointercancel', releaseInteraction)
       cursorGeometry.dispose()
       cursorMaterial.dispose()
-      controls.removeEventListener('change', controlsChanged)
-      controls.dispose()
       renderer.domElement.removeEventListener('webglcontextlost', contextLost)
       mesh.dispose()
       geometry.dispose()
