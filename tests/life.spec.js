@@ -272,8 +272,9 @@ test('the grid rotates and resets but cannot pan or zoom', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Random seed', exact: true }).click()
   await page.evaluate(() => document.fonts.ready)
-  const canvas = page.locator('[data-life-stage] canvas')
-  const rect = await canvas.boundingBox()
+  // Compare the stage box: the canvas extends past it and includes the
+  // stage's keyboard focus ring.
+  const rect = await page.locator('[data-life-stage]').boundingBox()
   const snapshot = () => page.screenshot({ clip: rect })
   const original = await snapshot()
   const x = rect.x + rect.width / 2
@@ -286,15 +287,15 @@ test('the grid rotates and resets but cannot pan or zoom', async ({ page }) => {
   await page.locator('[data-life-stage]').focus()
   await page.keyboard.press('Home')
   expect((await snapshot()).equals(original)).toBe(true)
+  // A long vertical drag turns the board past upside down.
   await page.mouse.move(x, y)
-  await page.keyboard.down('Shift')
   await page.mouse.down()
-  await page.mouse.move(x + 60, y, { steps: 5 })
+  await page.mouse.move(x, y + 700, { steps: 4 })
   await page.mouse.up()
-  await page.keyboard.up('Shift')
-  expect((await snapshot()).equals(original)).toBe(true)
+  expect((await snapshot()).equals(original)).toBe(false)
   await page.locator('[data-life-stage]').focus()
   await page.keyboard.press('Home')
+  expect((await snapshot()).equals(original)).toBe(true)
   await page.mouse.move(x, y)
   await page.mouse.wheel(0, -200)
   expect((await snapshot()).equals(original)).toBe(true)
@@ -303,6 +304,21 @@ test('the grid rotates and resets but cannot pan or zoom', async ({ page }) => {
   expect((await snapshot()).equals(original)).toBe(true)
   await page.keyboard.press('ArrowRight')
   expect((await snapshot()).equals(original)).toBe(false)
+})
+
+test('the canvas extends past the stage without taking its input', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.goto('/')
+  const stage = page.locator('[data-life-stage]')
+  const canvas = stage.locator('canvas')
+  await expect(page.locator('[data-life-intro]')).toBeVisible()
+  const stageBox = await stage.boundingBox()
+  const canvasBox = await canvas.boundingBox()
+  expect(canvasBox.height).toBeGreaterThan(stageBox.height)
+  expect(canvasBox.y).toBeLessThan(stageBox.y)
+  await expect(canvas).toHaveCSS('pointer-events', 'none')
 })
 
 test('a lost graphics context switches back to the static grid', async ({
