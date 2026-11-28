@@ -41,23 +41,13 @@ export function createScene(host, width, height, onLost, onPaint, onDrawing) {
   const group = new THREE.Group()
   scene.add(group)
 
+  // One bevel segment keeps the doubled cell count as cheap to draw as the
+  // single-sided board was; the bevel is too small to show more detail.
   const geometry = new RoundedBoxGeometry(0.82, 1, 0.82, 1, 0.035)
   const material = new THREE.MeshStandardMaterial({
     roughness: 0.85,
     metalness: 0.05,
   })
-  const count = width * height
-  const mesh = new THREE.InstancedMesh(geometry, material, count * 2)
-  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
-  mesh.castShadow = true
-  mesh.receiveShadow = true
-  // Matrices change height, but the board always remains inside this bounding sphere.
-  mesh.boundingSphere = new THREE.Sphere(
-    new THREE.Vector3(),
-    Math.hypot(width, height),
-  )
-  group.add(mesh)
-
   // The board is centered on the origin. Each cell rises from both faces.
   const baseDepth = 0.35
   const boardDepth = 0.9
@@ -65,6 +55,16 @@ export function createScene(host, width, height, onLost, onPaint, onDrawing) {
   const surface = boardDepth / 2
   const cellTop = surface + baseDepth
   const reach = cellTop + liveHeight
+  const radius = Math.hypot(width / 2, height / 2, reach)
+
+  const count = width * height
+  const mesh = new THREE.InstancedMesh(geometry, material, count * 2)
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+  mesh.castShadow = true
+  mesh.receiveShadow = true
+  // Matrices change height, but the board always remains inside this bounding sphere.
+  mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), radius)
+  group.add(mesh)
   const floorGeometry = new RoundedBoxGeometry(
     width,
     boardDepth,
@@ -112,7 +112,6 @@ export function createScene(host, width, height, onLost, onPaint, onDrawing) {
     }
   }
   const projected = new THREE.Vector3()
-  const radius = Math.hypot(width / 2, height / 2, reach)
 
   function frameBoard() {
     const { width: w, height: h, right } = viewport
@@ -156,25 +155,15 @@ export function createScene(host, width, height, onLost, onPaint, onDrawing) {
     host.style.setProperty('--board-center-x', `${(projected.x + 1) * 50}%`)
     host.style.setProperty('--board-center-y', `${(1 - projected.y) * 50}%`)
     // Grow the canvas above and below the stage until the board fits at any
-    // angle. The board keeps its size; only the drawing area grows.
-    const unitsPerPixel = (camera.top - camera.bottom) / h
-    const centerY = projected
-      .set(0, 0, 0)
-      .applyMatrix4(camera.matrixWorldInverse).y
-    const bleedTop = Math.max(
-      0,
-      Math.ceil((centerY + radius - camera.top) / unitsPerPixel),
-    )
-    const bleedBottom = Math.max(
-      0,
-      Math.ceil((camera.bottom - centerY + radius) / unitsPerPixel),
-    )
-    camera.top += bleedTop * unitsPerPixel
-    camera.bottom -= bleedBottom * unitsPerPixel
+    // angle. The board keeps its size; only the drawing area grows. The board
+    // is centered vertically in the view, so the growth is the same both ways.
+    const unitsPerPixel = (2 * halfHeight) / h
+    const bleed = Math.max(0, Math.ceil((radius - halfHeight) / unitsPerPixel))
+    camera.top += bleed * unitsPerPixel
+    camera.bottom -= bleed * unitsPerPixel
     camera.updateProjectionMatrix()
-    host.style.setProperty('--life-bleed-top', `${bleedTop}px`)
-    host.style.setProperty('--life-bleed-bottom', `${bleedBottom}px`)
-    renderer.setSize(w, h + bleedTop + bleedBottom, false)
+    host.style.setProperty('--life-bleed', `${bleed}px`)
+    renderer.setSize(w, h + 2 * bleed, false)
   }
 
   let editing = false
@@ -301,10 +290,13 @@ export function createScene(host, width, height, onLost, onPaint, onDrawing) {
     pointerId = null
     previousCell = null
   }
-  function pointerUp(event) {
+  // Ends the tracked drag on pointerup, pointercancel, or lost capture. Events
+  // from other pointers, such as a second finger or the intro button, are ignored.
+  function pointerRelease(event) {
     if (event.pointerId !== pointerId) return
+    const drawing = editing
     pointerEnd()
-    if (editing) onDrawing('end')
+    if (drawing) onDrawing('end')
   }
   function releaseInteraction(event) {
     activePointers.delete(event.pointerId)
@@ -357,15 +349,20 @@ export function createScene(host, width, height, onLost, onPaint, onDrawing) {
   }
   host.addEventListener('pointerdown', pointerDown)
   host.addEventListener('pointermove', pointerMove)
-  host.addEventListener('pointerup', pointerUp)
-  host.addEventListener('pointercancel', pointerEnd)
-  host.addEventListener('lostpointercapture', pointerEnd)
-  host.addEventListener('lostpointercapture', releaseInteraction)
+  host.addEventListener('pointerup', pointerRelease)
+  host.addEventListener('pointercancel', pointerRelease)
+  host.addEventListener('lostpointercapture', pointerRelease)
   window.addEventListener('pointerup', releaseInteraction)
   window.addEventListener('pointercancel', releaseInteraction)
   host.addEventListener('focus', focus)
   host.addEventListener('blur', blur)
   host.addEventListener('keyup', keyup)
+  // The animation loop stops calling rotate() under reduced motion, so finish
+  // any return to the default view at once.
+  function motionChanged() {
+    if (reducedMotion.matches && returning) resetView()
+  }
+  reducedMotion.addEventListener('change', motionChanged)
   function draw() {
     if (!lost && !disposed) {
       renderer.render(scene, camera)
@@ -499,13 +496,12 @@ export function createScene(host, width, height, onLost, onPaint, onDrawing) {
       pointerEnd()
       host.removeEventListener('pointerdown', pointerDown)
       host.removeEventListener('pointermove', pointerMove)
-      host.removeEventListener('pointerup', pointerUp)
-      host.removeEventListener('pointercancel', pointerEnd)
-      host.removeEventListener('lostpointercapture', pointerEnd)
-      host.removeEventListener('lostpointercapture', releaseInteraction)
+      host.removeEventListener('pointerup', pointerRelease)
+      host.removeEventListener('pointercancel', pointerRelease)
+      host.removeEventListener('lostpointercapture', pointerRelease)
+      reducedMotion.removeEventListener('change', motionChanged)
       delete host.dataset.editing
-      host.style.removeProperty('--life-bleed-top')
-      host.style.removeProperty('--life-bleed-bottom')
+      host.style.removeProperty('--life-bleed')
       window.removeEventListener('pointerup', releaseInteraction)
       window.removeEventListener('pointercancel', releaseInteraction)
       cursorGeometry.dispose()
