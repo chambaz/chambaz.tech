@@ -1,0 +1,12 @@
+[package]
+name = "chambaz-tech"
+version = "0.1.0"
+edition = "2024"
+publish = false
+rust-version = "1.99"
+
+[dependencies]
+russet = { git = "https://github.com/chambaz/russet.git", rev = "a1300bfe6433ffb6f86f1737cf9c89370275ae05" }
+laravel-rust = { version = "=0.3.0", default-features = false, features = ["minijinja"] }
+toml = "1"
+chrono = "0.4"

@@ -2,7 +2,7 @@
   <div class="relative aspect-[6/5]" data-life-stage role="group" aria-label="Interactive Game of Life grid" aria-describedby="life-help">
     <div class="life-fallback absolute inset-0" aria-hidden="true">
       <div class="life-fallback-grid">
-        {% for i in range(end=320) %}
+        {% for i in range(320) %}
         <span class="{% if i in [47, 68, 86, 87, 88, 115, 116, 135, 136, 182, 183, 202, 203, 230, 231, 232, 250, 251, 252] %}life-alive{% endif %}"></span>
         {% endfor %}
       </div>
@@ -34,7 +34,7 @@
   document.querySelector('#life').dataset.reveal = 'loading'
   document.querySelector('#life .life-fallback').hidden = true
   document.querySelector('#life figcaption').classList.add('invisible')
-  import("{{ get_url(path='js/generated/life.js', cachebust=true) | replace(from=config.base_url, to='') | safe }}").catch(() => {
+  import("/js/generated/life.js").catch(() => {
     document.querySelector('#life').dataset.reveal = 'ready'
     document.querySelector('#life .life-fallback').hidden = false
     document.querySelector('#life figcaption').classList.remove('invisible')

@@ -1,5 +1,5 @@
 <div class="flex shrink-0 items-center">
-  {% if project.url %}
+  {% if project.url is defined and project.url %}
   <a href="{{ project.url }}" aria-label="{{ project.title }} website" title="{{ project.title }} website" class="flex h-12 w-12 items-center justify-center text-muted hover:text-accent pointer-fine:w-9">
     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="size-5 shrink-0">
       <circle cx="12" cy="12" r="9"/>
@@ -10,7 +10,7 @@
   {% endif %}
   <a href="{{ project.github }}" aria-label="{{ project.title }} on GitHub" title="{{ project.title }} on GitHub" class="flex h-12 w-12 items-center justify-center text-muted hover:text-accent pointer-fine:w-9">
     <svg aria-hidden="true" viewBox="0 0 24 24" class="size-4.5 shrink-0 fill-current">
-      {% include "partials/github-path.html" %}
+      {% include "partials.github-path" %}
     </svg>
   </a>
 </div>

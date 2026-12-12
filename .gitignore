@@ -10,13 +10,15 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
-public/
-static/css/site.css
-static/js/generated/
+target/
+_site/
+_site-drafts/
+storage/
+.env
+public/css/site.css
+public/js/generated/
 test-results/
 playwright-report/
-.preview/
-.preview-test/
 *.local
 
 # Editor directories and files

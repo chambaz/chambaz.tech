@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { PNG } from 'pngjs'
 import { step } from '../scripts/life/engine.js'
 
 function board(points, width = 8, height = 8) {
@@ -184,6 +185,37 @@ test('drawing stays paused during a stroke and starts on release', async ({
   await expect(page.locator('#life figcaption')).toBeVisible()
 })
 
+// Mesa can round an unchanged WebGL channel up or down by one level.
+// Apply the same threshold to motion and stillness assertions.
+function sameFrame(first, second) {
+  if (first.equals(second)) return true
+  const a = PNG.sync.read(first)
+  const b = PNG.sync.read(second)
+  return (
+    a.width === b.width &&
+    a.height === b.height &&
+    a.data.every((channel, i) => Math.abs(channel - b.data[i]) <= 1)
+  )
+}
+
+// Wait for the final WebGL frame to reach the compositor before taking a
+// reference image. A DOM update can arrive several frames before the canvas.
+async function stableFrame(snapshot) {
+  let previous = await snapshot()
+  await expect
+    .poll(
+      async () => {
+        const current = await snapshot()
+        const unchanged = sameFrame(current, previous)
+        previous = current
+        return unchanged
+      },
+      { timeout: 15000 },
+    )
+    .toBe(true)
+  return previous
+}
+
 test('the idle board rotates, holds still while drawing, and respects reduced motion', async ({
   page,
 }) => {
@@ -199,16 +231,16 @@ test('the idle board rotates, holds still while drawing, and respects reduced mo
   const snapshot = () => page.screenshot({ clip: rect })
   const initial = await snapshot()
   await page.waitForTimeout(600)
-  expect((await snapshot()).equals(initial)).toBe(false)
+  expect(sameFrame(await snapshot(), initial)).toBe(false)
   await page.mouse.move(rect.x + rect.width * 0.65, rect.y + rect.height * 0.5)
   await page.mouse.down()
   await expect(page.locator('[data-life-generation]')).toHaveText(
     '1 cell drawn',
   )
   await page.waitForTimeout(600)
-  const held = await snapshot()
+  const held = await stableFrame(snapshot)
   await page.waitForTimeout(400)
-  expect((await snapshot()).equals(held)).toBe(true)
+  expect(sameFrame(await snapshot(), held)).toBe(true)
   await page.mouse.up()
   await expect(page.locator('[data-life-generation]')).toContainText(
     'Generation',
@@ -217,9 +249,9 @@ test('the idle board rotates, holds still while drawing, and respects reduced mo
   await page
     .getByRole('button', { name: 'Start a new Game of Life world' })
     .click()
-  const still = await snapshot()
+  const still = await stableFrame(snapshot)
   await page.waitForTimeout(600)
-  expect((await snapshot()).equals(still)).toBe(true)
+  expect(sameFrame(await snapshot(), still)).toBe(true)
 })
 
 test('mouse reset leaves no keyboard cell selector on the empty board', async ({
@@ -230,16 +262,20 @@ test('mouse reset leaves no keyboard cell selector on the empty board', async ({
   await page.goto('/')
   await expect(page.locator('[data-life-intro]')).toBeVisible()
   const stage = page.locator('[data-life-stage]')
-  const original = await stage.screenshot()
+  const original = await stableFrame(() => stage.screenshot())
   const rect = await stage.boundingBox()
   await page.mouse.click(rect.x + rect.width * 0.65, rect.y + rect.height * 0.5)
   await page
     .getByRole('button', { name: 'Start a new Game of Life world' })
     .click()
   await expect(page.locator('[data-life-intro]')).toBeVisible()
-  expect((await stage.screenshot()).equals(original)).toBe(true)
+  await expect
+    .poll(async () => sameFrame(await stage.screenshot(), original), {
+      timeout: 15000,
+    })
+    .toBe(true)
   await page.keyboard.press('ArrowRight')
-  expect((await stage.screenshot()).equals(original)).toBe(false)
+  expect(sameFrame(await stage.screenshot(), original)).toBe(false)
 })
 
 test('WebGL failure leaves a static grid and useful page', async ({ page }) => {
