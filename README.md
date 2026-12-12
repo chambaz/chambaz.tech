@@ -45,14 +45,14 @@ Preview at `/writing/my-essay/`. Put images beside `index.md` and reference them
 
 Set `draft = false` to publish. Production builds exclude drafts from article pages, the writing index, feeds, and sitemap. The supplied `first-essay` draft demonstrates formatting. Replace or delete it. It is not a published essay.
 
-Writing currently has a coming-soon state on the homepage and in navigation. Set `writing_coming_soon = false` under `[extra]` in `config.toml` when ready to show the latest articles and restore the navigation link. This setting does not change article draft status or disable direct article URLs.
+Writing currently has a coming-soon state on the homepage and in navigation. Set `writing_coming_soon = false` under `[extra]` in `data/site.toml` when ready to show the latest articles and restore the navigation link. This setting does not change article draft status or disable direct article URLs.
 
 The writing index sorts by date, with ten essays per page. Dates are required. Set `draft = true` for unpublished work. Future dates are also excluded until a rebuild on or after that date. Russet creates Atom feeds at `/atom.xml` and `/writing/atom.xml` with the latest 20 published essays and a sitemap at `/sitemap.xml`.
 
 ## Edit the site
 
 - `data/portfolio.toml`: biography, projects, and social URLs. Project website URLs are optional.
-- `config.toml`: domain, metadata, navigation, and writing visibility.
+- `data/site.toml`: domain, metadata, navigation, and writing visibility.
 - `src/main.rs`: routes, Markdown settings, feed configuration and pagination.
 - `resources/views/index.html`: homepage layout.
 - `resources/views/writing/`: writing index and article layouts.
@@ -75,7 +75,7 @@ Run `npm run js` to bundle the code; Russet copies the assets into the static si
 
 ## Publish
 
-The environment variable `APP_URL` overrides the configured origin. Confirm `base_url` in `config.toml` (currently `https://www.chambaz.tech`). Run `npm ci` and `npm run build`, then publish `_site/` (omit the internal `.russet-manifest.json`) to any static host. Configure the host to serve `404.html` for missing pages. No application server is needed.
+The environment variable `APP_URL` overrides the configured origin. Confirm `base_url` in `data/site.toml` (currently `https://www.chambaz.tech`). Run `npm ci` and `npm run build`, then publish `_site/` (omit the internal `.russet-manifest.json`) to any static host. Configure the host to serve `404.html` for missing pages. No application server is needed.
 
 Railway builds the root `Dockerfile` on pushes to `main`. Separate Node.js and Rust stages build the assets and static pages. The runtime uses Caddy to serve only the generated files. Caddy listens on Railway's `PORT` (8080 locally), serves the custom 404 page, and redirects `chambaz.tech` to `www.chambaz.tech`. Railway handles HTTPS.
 

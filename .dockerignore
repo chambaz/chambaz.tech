@@ -4,7 +4,6 @@
 !LICENSE
 !package.json
 !package-lock.json
-!config.toml
 !content/
 !content/**
 !data/

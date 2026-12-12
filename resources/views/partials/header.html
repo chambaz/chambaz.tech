@@ -3,8 +3,8 @@
     <a href="/" aria-label="Homepage" class="font-medium tracking-tight">Adam Chambers<span class="text-accent">.</span></a>
     <div class="flex items-center gap-2 lg:gap-0">
       <nav aria-label="Main navigation" class="flex items-center text-base max-lg:hidden sm:text-sm">
-        {% for item in info.extra.navigation %}
-          {% if item.label == "Writing" and info.extra.writing_coming_soon %}
+        {% for item in data.site.extra.navigation %}
+          {% if item.label == "Writing" and data.site.extra.writing_coming_soon %}
             <div class="px-4">{% set tooltip_id = "writing-coming-soon-desktop" %}{% include "partials.writing-coming-soon-nav" %}</div>
           {% else %}
             <a class="nav-link flex min-h-12 items-center px-4" href="{{ item.path }}">{{ item.label }}</a>
@@ -29,8 +29,8 @@
           </svg>
         </summary>
         <nav aria-label="Mobile navigation" class="absolute inset-x-0 top-full border-b border-ink/15 bg-paper px-6 py-4">
-          {% for item in info.extra.navigation %}
-            {% if item.label == "Writing" and info.extra.writing_coming_soon %}
+          {% for item in data.site.extra.navigation %}
+            {% if item.label == "Writing" and data.site.extra.writing_coming_soon %}
               {% set tooltip_id = "writing-coming-soon-mobile" %}{% include "partials.writing-coming-soon-nav" %}
             {% else %}
               <a class="flex min-h-12 items-center nav-link" href="{{ item.path }}">{{ item.label }}</a>

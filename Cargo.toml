@@ -6,7 +6,7 @@ publish = false
 rust-version = "1.99"
 
 [dependencies]
-russet = { git = "https://github.com/chambaz/russet.git", rev = "a1300bfe6433ffb6f86f1737cf9c89370275ae05" }
+russet = { git = "https://github.com/chambaz/russet.git", rev = "e44d2aa43e10afaed1a1d52d6e14bd663bd3113e" }
 laravel-rust = { version = "=0.3.0", default-features = false, features = ["minijinja"] }
 toml = "1"
 chrono = "0.4"

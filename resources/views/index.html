@@ -1,6 +1,7 @@
 {% extends "base" %}
 {% block content %}
-{% set profile = portfolio.profile %}
+{% set posts = entries("writing", limit=3) %}
+{% set profile = data.portfolio.profile %}
 <section aria-labelledby="intro-title" class="hero-section pt-8 pb-12 lg:py-0">
   <div class="page-width">
     <div class="hero-stage grid items-start gap-10 lg:grid-cols-12 lg:items-center lg:gap-0">
@@ -22,7 +23,7 @@
       {% endif %}{% endfor %}
     </div>
     <div class="mt-12 divide-y divide-ink/15 border-t border-ink/15">
-      {% for project in portfolio.projects %}
+      {% for project in data.portfolio.projects %}
       <article class="flex min-w-0 flex-col gap-4 py-8 sm:py-10">
         <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
           <h3 class="max-w-[35ch] font-display text-3xl tracking-tight text-pretty sm:text-4xl">{% if project.url is defined and project.url %}<a href="{{ project.url }}" class="hover:text-accent">{{ project.title }}</a>{% else %}{{ project.title }}{% endif %}</h3>
@@ -38,9 +39,9 @@
     <div class="page-width">
     <div class="flex flex-wrap items-end justify-between gap-4">
       <h2 id="writing-title" class="font-display text-5xl tracking-tight text-balance sm:text-6xl">Writing.</h2>
-      {% if not info.extra.writing_coming_soon %}<a href="/writing/" class="inline-flex min-h-12 items-center gap-3 underline decoration-ink/30 underline-offset-4 hover:text-accent">View all articles <span aria-hidden="true">→</span></a>{% endif %}
+      {% if not data.site.extra.writing_coming_soon %}<a href="/writing/" class="inline-flex min-h-12 items-center gap-3 underline decoration-ink/30 underline-offset-4 hover:text-accent">View all articles <span aria-hidden="true">→</span></a>{% endif %}
     </div>
-    {% if info.extra.writing_coming_soon %}
+    {% if data.site.extra.writing_coming_soon %}
     <p class="mt-12 max-w-[56ch] text-base/7 text-pretty text-muted">Essays on decentralized applications, smart contracts, agentic engineering, and more, coming soon...</p>
     {% elif posts %}
     <ol role="list" class="mt-12 divide-y divide-ink/15 border-t border-ink/15">

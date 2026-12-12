@@ -15,9 +15,10 @@ test('pages, sitemap, robots and feed identities agree on the public origin', ()
       `property="og:image" content="${origin}/og-image.jpg"`,
     )
     expect(sitemap).toContain(`<loc>${url}</loc>`)
-    expect(read(`${path.slice(1)}atom.xml`)).toContain(
-      `<id>${url}atom.xml</id>`,
-    )
+    const feed = read(`${path.slice(1)}atom.xml`)
+    expect(feed).toContain(`<id>${url}atom.xml</id>`)
+    expect(feed).toContain(`<link href="${url}"/>`)
+    expect(page).toMatch(/href="\/css\/site\.css\?v=[a-f0-9]+"/)
   }
   expect(sitemap).not.toContain('/404.html')
   expect(read('404.html')).not.toContain('rel="canonical"')

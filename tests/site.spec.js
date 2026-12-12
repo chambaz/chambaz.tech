@@ -33,13 +33,7 @@ test('production excludes drafts and includes a usable writing index and feed', 
 test('publishing generates articles, pagination, feed entries, and sitemap links', () => {
   const root = test.info().outputPath('site')
   mkdirSync(root, { recursive: true })
-  for (const entry of [
-    'config.toml',
-    'resources',
-    'content',
-    'data',
-    'public',
-  ]) {
+  for (const entry of ['resources', 'content', 'data', 'public']) {
     cpSync(entry, path.join(root, entry), { recursive: true })
   }
   for (let i = 1; i <= 11; i++) {
@@ -48,7 +42,7 @@ test('publishing generates articles, pagination, feed entries, and sitemap links
       `+++\ntitle = "Published essay ${i}"\ndescription = "Publishing check."\ndate = 2026-10-${String(i).padStart(2, '0')}\n+++\n\nAn essay with **rendered Markdown**.\n`,
     )
   }
-  const configPath = path.join(root, 'config.toml')
+  const configPath = path.join(root, 'data/site.toml')
   writeFileSync(
     configPath,
     readFileSync(configPath, 'utf8').replace(

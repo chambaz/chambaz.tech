@@ -1,14 +1,11 @@
 use chrono::{Datelike, Utc};
 use laravel::{
     Application,
-    container::Inject,
     http::{Next, Request, Response, middleware},
     prelude::*,
     view::View,
 };
-use russet::{
-    ContentRepository, Feed, Highlighting, MarkdownCollection, RussetConfig, RussetServiceProvider,
-};
+use russet::{Feed, Highlighting, MarkdownCollection, RussetConfig, RussetServiceProvider};
 
 fn settings(file: &str) -> laravel::Result<toml::Table> {
     let text =
@@ -17,7 +14,7 @@ fn settings(file: &str) -> laravel::Result<toml::Table> {
 }
 
 fn main() -> std::process::ExitCode {
-    let site = settings("config.toml").expect("site configuration");
+    let site = settings("data/site.toml").expect("site configuration");
     let author = site["title"].as_str().expect("site title").to_owned();
     let description = site["description"]
         .as_str()
@@ -50,7 +47,7 @@ fn main() -> std::process::ExitCode {
                         .template("writing.page")
                         .index("/writing/", "writing.section")
                         .paginate(10)
-                        .feed(feed("/atom.xml", &author))
+                        .feed(feed("/atom.xml", &author).home("/"))
                         .feed(feed("/writing/atom.xml", &format!("{author} - Writing"))),
                 );
         })
@@ -59,7 +56,7 @@ fn main() -> std::process::ExitCode {
         })
         .with_routing(|r, _| {
             r.routes(|route| {
-                route.get("/", home);
+                route.get("/", || async { view("index", ()) });
                 route.get("/404.html", not_found);
                 route.get("/robots.txt", robots);
                 route.fallback(not_found);
@@ -70,16 +67,8 @@ fn main() -> std::process::ExitCode {
 
 #[middleware]
 async fn layout(request: Request, next: Next) -> laravel::Result<Response> {
-    laravel::view::share("current_path", request.path().to_owned());
-    laravel::view::share("info", settings("config.toml")?);
-    laravel::view::share("portfolio", settings("data/portfolio.toml")?);
     laravel::view::share("year", Utc::now().year());
     Ok(next.run(request).await)
-}
-
-async fn home(content: Inject<ContentRepository>) -> View {
-    let posts: Vec<_> = content.entries("writing").into_iter().take(3).collect();
-    view("index", data! {posts})
 }
 
 async fn not_found() -> View {
