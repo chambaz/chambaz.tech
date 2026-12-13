@@ -1,6 +1,6 @@
 {% extends "base" %}
 {% block content %}
-{% set posts = entries("writing", limit=3) %}
+{% if not data.site.extra.writing_coming_soon %}{% set posts = entries("writing", limit=3) %}{% endif %}
 {% set profile = data.portfolio.profile %}
 <section aria-labelledby="intro-title" class="hero-section pt-8 pb-12 lg:py-0">
   <div class="page-width">

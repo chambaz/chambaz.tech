@@ -5,50 +5,79 @@ use laravel::{
     prelude::*,
     view::View,
 };
-use russet::{Feed, Highlighting, MarkdownCollection, RussetConfig, RussetServiceProvider};
+use russet::{
+    BuildContext, BuildError, BuildStage, BuildTask, Feed, Highlighting, MarkdownCollection,
+    RussetConfig, RussetServiceProvider, Seo,
+};
 
-fn settings(file: &str) -> laravel::Result<toml::Table> {
-    let text =
-        std::fs::read_to_string(file).map_err(|e| laravel::Error::msg(format!("{file}: {e}")))?;
-    toml::from_str(&text).map_err(|e| laravel::Error::msg(format!("{file}: {e}")))
+#[derive(serde::Deserialize)]
+struct Site {
+    title: String,
+    description: String,
+    base_url: String,
+}
+
+struct RequireEssayDates;
+
+impl BuildTask for RequireEssayDates {
+    fn name(&self) -> &str {
+        "writing dates"
+    }
+
+    fn stage(&self) -> BuildStage {
+        BuildStage::BeforeRender
+    }
+
+    fn run(&self, context: &BuildContext<'_>) -> russet::Result<()> {
+        for post in context.content.entries("writing") {
+            if post.date.is_none() {
+                return Err(BuildError::other(format!(
+                    "{}: missing essay date",
+                    post.source_path.display()
+                )));
+            }
+        }
+        Ok(())
+    }
 }
 
 fn main() -> std::process::ExitCode {
-    let site = settings("data/site.toml").expect("site configuration");
-    let author = site["title"].as_str().expect("site title").to_owned();
-    let description = site["description"]
-        .as_str()
-        .expect("site description")
-        .to_owned();
-    let origin = site["base_url"].as_str().expect("site URL").to_owned();
+    let text = std::fs::read_to_string("data/site.toml").expect("read data/site.toml");
+    let site: Site = toml::from_str(&text).expect("parse data/site.toml");
     Application::configure()
         .with_providers(|p| {
             p.add(RussetServiceProvider);
         })
         .with_config(move |c, _| {
             if std::env::var_os("APP_URL").is_none() {
-                c.app.url = origin.clone();
+                c.app.url.clone_from(&site.base_url);
             }
             let feed = |path: &str, title: &str| {
                 Feed::atom(path)
                     .title(title)
-                    .description(&description)
-                    .author(&author)
+                    .description(&site.description)
+                    .author(&site.title)
             };
             c.section_mut::<RussetConfig>()
                 .route("/")
                 .route("/404.html")
                 .route("/robots.txt")
+                .build_task(RequireEssayDates)
+                .seo(Seo::new().image("/og-image.jpg").image_alt(
+                    "Adam Chambers - Experience Engineering, with a dark Game of Life board.",
+                ))
                 .smart_punctuation(true)
                 .syntax_highlighting(Highlighting::light_dark("github-light", "github-dark"))
                 .collection(
                     MarkdownCollection::new("writing")
-                        .permalink("/writing/{slug}/")
                         .template("writing.page")
                         .index("/writing/", "writing.section")
                         .paginate(10)
-                        .feed(feed("/atom.xml", &author).home("/"))
-                        .feed(feed("/writing/atom.xml", &format!("{author} - Writing"))),
+                        .feed(feed("/atom.xml", &site.title).home("/"))
+                        .feed(feed(
+                            "/writing/atom.xml",
+                            &format!("{} - Writing", site.title),
+                        )),
                 );
         })
         .with_middleware(|m, _| {

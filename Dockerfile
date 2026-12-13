@@ -12,7 +12,6 @@ COPY . .
 RUN --mount=type=bind,from=assets,source=/app/public,target=/app/public \
     --mount=type=cache,target=/app/target \
     --mount=type=cache,target=/usr/local/cargo/registry \
-    --mount=type=cache,target=/usr/local/cargo/git \
     cargo run --locked -- russet:build && rm _site/.russet-manifest.json
 
 FROM caddy:2-alpine

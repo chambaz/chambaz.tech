@@ -2,7 +2,6 @@ base_url = "https://www.chambaz.tech"
 title = "Adam Chambers"
 description = "Creative engineering focussed on blockchain technology and decentralized applications."
 home_title = "Adam Chambers - Experience Engineer"
-writing_description = "Articles and essays on engineering, developer experience, and decentralized systems."
 
 [extra]
 writing_coming_soon = true

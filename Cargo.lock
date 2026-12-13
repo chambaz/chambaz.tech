@@ -478,6 +478,7 @@ dependencies = [
  "chrono",
  "laravel-rust",
  "russet",
+ "serde",
  "toml",
 ]
 
@@ -1141,6 +1142,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6303bc9732ae41b04cb554b844a762b4115a61bfaa81e3e83050991eeb56863f"
 dependencies = [
  "digest",
+]
+
+[[package]]
+name = "htmlize"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2e815d50d9e411ba2690d730e6ec139c08260dddb756df315dbd16d01a587226"
+dependencies = [
+ "memchr",
+ "pastey",
+ "phf",
+ "phf_codegen",
+ "serde_json",
 ]
 
 [[package]]
@@ -2562,6 +2576,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "pastey"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "35fb2e5f958ec131621fdd531e9fc186ed768cbe395337403ae56c17a74c68ec"
+
+[[package]]
 name = "percent-encoding"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2876,14 +2896,16 @@ dependencies = [
 
 [[package]]
 name = "russet"
-version = "0.1.0"
-source = "git+https://github.com/chambaz/russet.git?rev=e44d2aa43e10afaed1a1d52d6e14bd663bd3113e#e44d2aa43e10afaed1a1d52d6e14bd663bd3113e"
+version = "0.1.0-rc.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "19e3e5c7f0ad22c0b71c3fedac875b2b697efed975c4112b99bf94156a44ef2a"
 dependencies = [
  "async-trait",
  "axum",
  "cssparser",
  "futures-util",
  "giallo",
+ "htmlize",
  "jiff 1.1.1",
  "laravel-rust",
  "lol_html",

@@ -3,17 +3,14 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    {% if page is defined %}
-      {% set title = page.title ~ " - " ~ data.site.title %}
-      {% set description = page.description or data.site.description %}
-    {% elif posts is defined and pagination is defined %}
-      {% set title = "Writing - " ~ data.site.title %}
-      {% set description = data.site.writing_description %}
+    {% if not_found is defined %}
+      {{ seo(title="Page not found - " ~ site.title) }}
+    {% elif current.path == "/" %}
+      {{ seo(title=data.site.home_title) }}
+      <link id="life-module" rel="modulepreload" href="{{ asset_url('js/generated/life.js', fingerprint=true) }}">
     {% else %}
-      {% set title = ("Page not found - " ~ data.site.title) if not_found is defined else data.site.home_title %}
-      {% set description = data.site.description %}
+      {{ seo() }}
     {% endif %}
-    {{ seo(title=title, description=description, image="/og-image.jpg", image_alt="Adam Chambers - Experience Engineering, with a dark Game of Life board.") }}
     <meta name="color-scheme" content="light dark">
     <meta property="og:image:type" content="image/jpeg">
     <meta property="og:image:width" content="1200">

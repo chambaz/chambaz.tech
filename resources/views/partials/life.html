@@ -34,7 +34,7 @@
   document.querySelector('#life').dataset.reveal = 'loading'
   document.querySelector('#life .life-fallback').hidden = true
   document.querySelector('#life figcaption').classList.add('invisible')
-  import("/js/generated/life.js").catch(() => {
+  import(document.getElementById('life-module').href).catch(() => {
     document.querySelector('#life').dataset.reveal = 'ready'
     document.querySelector('#life .life-fallback').hidden = false
     document.querySelector('#life figcaption').classList.remove('invisible')

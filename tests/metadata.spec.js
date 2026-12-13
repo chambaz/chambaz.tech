@@ -21,6 +21,12 @@ test('pages, sitemap, robots and feed identities agree on the public origin', ()
     expect(page).toMatch(/href="\/css\/site\.css\?v=[a-f0-9]+"/)
   }
   expect(sitemap).not.toContain('/404.html')
+  expect(read('index.html')).toMatch(
+    /href="\/js\/generated\/life\.js\?v=[a-f0-9]+"/,
+  )
+  expect(read('writing/index.html')).toContain(
+    '<title>Writing - Adam Chambers</title>',
+  )
   expect(read('404.html')).not.toContain('rel="canonical"')
 })
 

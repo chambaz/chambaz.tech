@@ -7,7 +7,7 @@ import {
   existsSync,
   writeFileSync,
 } from 'node:fs'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import path from 'node:path'
 
 test('production excludes drafts and includes a usable writing index and feed', () => {
@@ -58,11 +58,8 @@ test('publishing generates articles, pagination, feed entries, and sitemap links
       '--no-deps',
     ]),
   )
-  execFileSync(
-    path.join(target_directory, 'debug', 'chambaz-tech'),
-    ['russet:build'],
-    { cwd: root },
-  )
+  const binary = path.join(target_directory, 'debug', 'chambaz-tech')
+  execFileSync(binary, ['russet:build'], { cwd: root })
   const output = path.join(root, '_site')
   const homepage = readFileSync(path.join(output, 'index.html'), 'utf8')
   expect(
@@ -80,6 +77,19 @@ test('publishing generates articles, pagination, feed entries, and sitemap links
   expect(readFileSync(path.join(output, 'sitemap.xml'), 'utf8')).toContain(
     '/writing/published-11/',
   )
+  writeFileSync(
+    path.join(root, 'content/writing/undated.md'),
+    '+++\ntitle = "Undated"\n+++\n',
+  )
+  const invalid = spawnSync(binary, ['russet:build'], {
+    cwd: root,
+    encoding: 'utf8',
+  })
+  expect(invalid.status).toBe(1)
+  expect(invalid.stdout + invalid.stderr).toContain(
+    'undated.md: missing essay date',
+  )
+  expect(readFileSync(path.join(output, 'index.html'), 'utf8')).toBe(homepage)
 })
 
 test('Markdown preview works without JavaScript, including mobile navigation', async ({

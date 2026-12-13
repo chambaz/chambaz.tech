@@ -53,6 +53,7 @@ The writing index sorts by date, with ten essays per page. Dates are required. S
 
 - `data/portfolio.toml`: biography, projects, and social URLs. Project website URLs are optional.
 - `data/site.toml`: domain, metadata, navigation, and writing visibility.
+- `content/writing/_index.md`: writing index title and description. Russet uses these for the page and its social metadata.
 - `src/main.rs`: routes, Markdown settings, feed configuration and pagination.
 - `resources/views/index.html`: homepage layout.
 - `resources/views/writing/`: writing index and article layouts.
@@ -61,7 +62,7 @@ The writing index sorts by date, with ten essays per page. Dates are required. S
 - `public/js/`: theme and menu behavior.
 - `scripts/life/`: simulation rules, interaction state, and Three.js rendering.
 
-Fonts load from Google Fonts, with local fallback fonts. The saved theme follows the same preference key as the previous site. Generated CSS, JavaScript bundles, and HTML are ignored by Git. Run `npm run assets` before invoking Cargo directly. The Russet Git revision is pinned in Cargo.toml.
+Fonts load from Google Fonts, with local fallback fonts. The saved theme follows the same preference key as the previous site. Generated CSS, JavaScript bundles, and HTML are ignored by Git. Run `npm run assets` before invoking Cargo directly. `Cargo.toml` pins [Russet 0.1.0-rc.1](https://crates.io/crates/russet/0.1.0-rc.1) from crates.io. Commit `Cargo.lock` when updating it.
 
 ## Game of Life
 
