@@ -475,6 +475,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 name = "chambaz-tech"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "chrono",
  "laravel-rust",
  "russet",
@@ -2896,9 +2897,9 @@ dependencies = [
 
 [[package]]
 name = "russet"
-version = "0.1.0-rc.1"
+version = "0.1.0-rc.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "19e3e5c7f0ad22c0b71c3fedac875b2b697efed975c4112b99bf94156a44ef2a"
+checksum = "7ccf49aaf76fe5ac57cc43fdc92eb968389263b2f608e1bb9e27a17ddb37236d"
 dependencies = [
  "async-trait",
  "axum",

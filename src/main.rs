@@ -19,6 +19,7 @@ struct Site {
 
 struct RequireEssayDates;
 
+#[async_trait::async_trait]
 impl BuildTask for RequireEssayDates {
     fn name(&self) -> &str {
         "writing dates"
@@ -28,7 +29,7 @@ impl BuildTask for RequireEssayDates {
         BuildStage::BeforeRender
     }
 
-    fn run(&self, context: &BuildContext<'_>) -> russet::Result<()> {
+    async fn run(&self, context: &BuildContext<'_>) -> russet::Result<()> {
         for post in context.content.entries("writing") {
             if post.date.is_none() {
                 return Err(BuildError::other(format!(
