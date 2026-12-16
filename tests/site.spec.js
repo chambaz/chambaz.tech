@@ -131,9 +131,12 @@ test('theme persists between pages and mobile menu supports keyboard dismissal',
   await page.getByRole('button', { name: 'Switch to dark theme' }).click()
   await page.goto('/writing/first-essay/')
   await expect(page.locator('html')).toHaveClass('dark')
-  await expect(page.locator('pre.giallo')).toHaveCSS(
+  await expect(page.locator('pre > code.language-rust')).toContainText(
+    'fn main()',
+  )
+  await expect(page.locator('.prose pre')).toHaveCSS(
     'background-color',
-    'rgb(36, 41, 46)',
+    'rgb(36, 40, 34)',
   )
   await page.locator('summary').click()
   await page.keyboard.press('Escape')

@@ -7,7 +7,7 @@ rust-version = "1.99"
 
 [dependencies]
 async-trait = "0.1"
-russet = "=0.1.0"
+russet = { version = "=0.2.0", default-features = false }
 serde = { version = "1", features = ["derive"] }
 laravel-rust = { version = "=0.3.0", default-features = false, features = ["minijinja"] }
 toml = "1"

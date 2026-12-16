@@ -62,7 +62,7 @@ The writing index sorts by date, with ten essays per page. Dates are required. S
 - `public/js/`: theme and menu behavior.
 - `scripts/life/`: simulation rules, interaction state, and Three.js rendering.
 
-Fonts load from Google Fonts, with local fallback fonts. The saved theme follows the same preference key as the previous site. Generated CSS, JavaScript bundles, and HTML are ignored by Git. Run `npm run assets` before invoking Cargo directly. `Cargo.toml` pins [Russet 0.1.0](https://crates.io/crates/russet/0.1.0) from crates.io. Commit `Cargo.lock` when updating it.
+Fonts load from Google Fonts, with local fallback fonts. Code blocks use the site's light and dark theme colours. The saved theme follows the same preference key as the previous site. Generated CSS, JavaScript bundles, and HTML are ignored by Git. Run `npm run assets` before invoking Cargo directly. `Cargo.toml` pins [Russet 0.2.0](https://crates.io/crates/russet/0.2.0) with default features disabled. Commit `Cargo.lock` when updating it.
 
 ## Game of Life
 

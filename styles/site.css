@@ -70,11 +70,6 @@
   line-height: 1.9;
   overflow-wrap: anywhere;
 }
-.giallo-l {
-  display: inline-block;
-  min-height: 1lh;
-  width: 100%;
-}
 .prose > * + * {
   margin-top: 1.5rem;
 }
@@ -130,6 +125,8 @@
   color: var(--muted);
 }
 .prose pre {
+  background: var(--surface);
+  color: var(--ink);
   padding: 1.5rem;
   overflow-x: auto;
   font-size: 0.875rem;

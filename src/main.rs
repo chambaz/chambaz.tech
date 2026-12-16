@@ -6,8 +6,8 @@ use laravel::{
     view::View,
 };
 use russet::{
-    BuildContext, BuildError, BuildStage, BuildTask, Feed, Highlighting, MarkdownCollection,
-    RussetConfig, RussetServiceProvider, Seo,
+    BuildContext, BuildError, BuildStage, BuildTask, Feed, MarkdownCollection, RussetConfig,
+    RussetServiceProvider, Seo,
 };
 
 #[derive(serde::Deserialize)]
@@ -68,7 +68,6 @@ fn main() -> std::process::ExitCode {
                     "Adam Chambers - Experience Engineering, with a dark Game of Life board.",
                 ))
                 .smart_punctuation(true)
-                .syntax_highlighting(Highlighting::light_dark("github-light", "github-dark"))
                 .collection(
                     MarkdownCollection::new("writing")
                         .template("writing.page")
