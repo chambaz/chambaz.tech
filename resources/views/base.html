@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    {% if not_found is defined %}
+      {{ seo(title="Page not found - " ~ site.title) }}
+    {% elif current.path == "/" %}
+      {{ seo(title=data.site.home_title) }}
+      <link id="life-module" rel="modulepreload" href="{{ asset_url('js/generated/life.js', fingerprint=true) }}">
+    {% else %}
+      {{ seo() }}
+    {% endif %}
+    <meta name="color-scheme" content="light dark">
+    <meta property="og:image:type" content="image/jpeg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <link rel="icon" href="data:,">
+    <script src="{{ asset_url('js/theme.js', fingerprint=true) }}"></script>
+    <link rel="stylesheet" href="{{ asset_url('css/site.css', fingerprint=true) }}">
+    <script src="{{ asset_url('js/site.js', fingerprint=true) }}" defer></script>
+  </head>
+  <body class="isolate">
+    <a href="#main" class="fixed top-3 left-3 z-50 -translate-y-24 bg-ink px-4 py-3 text-paper focus:translate-y-0">Skip to content</a>
+    {% include "partials.header" %}
+    <main id="main" tabindex="-1">{% block content %}{% endblock content %}</main>
+    {% include "partials.footer" %}
+  </body>
+</html>

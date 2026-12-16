@@ -9,7 +9,7 @@ This is a **sample draft**, not a published essay. It demonstrates the article l
 
 ## A place for an idea
 
-Write in Markdown and let Zola turn it into HTML. Paragraphs, *emphasis*, [links to the portfolio](@/_index.md), and headings work without any client-side code.
+Write in Markdown and let Russet turn it into HTML. Paragraphs, *emphasis*, [links to the portfolio](/), and headings work without any client-side code.
 
 > Start with the thing you want to say. Give it enough space to be understood.
 

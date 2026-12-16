@@ -5,14 +5,14 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "css": "tailwindcss -i styles/site.css -o static/css/site.css --minify",
-    "js": "esbuild scripts/life/index.js --bundle --format=esm --splitting --minify --outdir=static/js/generated --entry-names=life",
+    "css": "tailwindcss -i styles/site.css -o public/css/site.css --minify",
+    "js": "esbuild scripts/life/index.js --bundle --format=esm --splitting --minify --outdir=public/js/generated --entry-names=life",
     "assets": "npm run css && npm run js",
-    "build": "npm run assets && zola build",
-    "dev": "npm run assets && concurrently --kill-others \"tailwindcss -i styles/site.css -o static/css/site.css --watch\" \"npm run js -- --watch\" \"zola serve --interface 0.0.0.0 --port 5173 --drafts --extra-watch-path data --output-dir .preview --force\"",
-    "preview": "npm run assets && zola serve --interface 0.0.0.0 --port 5173 --output-dir .preview --force",
-    "check": "npm run assets && zola check",
-    "lint": "oxlint static/js/site.js static/js/theme.js scripts tests playwright.config.js",
+    "build": "npm run assets && cargo run --locked -- russet:build",
+    "dev": "npm run assets && concurrently --kill-others \"tailwindcss -i styles/site.css -o public/css/site.css --watch\" \"npm run js -- --watch\" \"APP_URL=http://127.0.0.1:5173 APP_ENV=local APP_DEBUG=true RUSSET_DRAFTS=true cargo run --locked -- serve --port 5173\"",
+    "preview": "npm run build && cargo run --locked -- russet:serve --port 5173",
+    "check": "npm run assets && cargo run --locked -- russet:check",
+    "lint": "oxlint public/js/site.js public/js/theme.js scripts tests playwright.config.js",
     "test": "npm run build && playwright test"
   },
   "devDependencies": {
@@ -22,6 +22,7 @@
     "concurrently": "^9.2.1",
     "esbuild": "^0.28.2",
     "oxlint": "^1.81.0",
+    "pngjs": "^7.0.0",
     "prettier": "^3.9.10",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "tailwindcss": "^4.3.3"

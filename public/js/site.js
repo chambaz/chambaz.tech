@@ -7,8 +7,6 @@ function applyTheme(dark) {
     'aria-label',
     `Switch to ${dark ? 'light' : 'dark'} theme`,
   )
-  document.querySelector('#syntax-light').media = dark ? 'not all' : 'all'
-  document.querySelector('#syntax-dark').media = dark ? 'all' : 'not all'
 }
 
 function syncTheme() {

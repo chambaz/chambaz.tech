@@ -7,24 +7,25 @@ import {
   existsSync,
   writeFileSync,
 } from 'node:fs'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import path from 'node:path'
 
 test('production excludes drafts and includes a usable writing index and feed', () => {
-  expect(existsSync('public/writing/first-essay/index.html')).toBe(false)
+  expect(existsSync('_site/writing/first-essay/index.html')).toBe(false)
   for (const file of [
-    'public/writing/index.html',
-    'public/writing/atom.xml',
-    'public/sitemap.xml',
+    '_site/writing/index.html',
+    '_site/writing/atom.xml',
+    '_site/atom.xml',
+    '_site/sitemap.xml',
   ]) {
     expect(readFileSync(file, 'utf8')).not.toContain('Your first essay')
     expect(readFileSync(file, 'utf8')).not.toContain('/first-essay/')
   }
-  expect(readFileSync('public/index.html', 'utf8')).toContain(
+  expect(readFileSync('_site/index.html', 'utf8')).toContain(
     'Experience Engineering',
   )
-  expect(readFileSync('public/index.html', 'utf8')).not.toContain('/src/')
-  expect(readFileSync('public/index.html', 'utf8')).not.toContain(
+  expect(readFileSync('_site/index.html', 'utf8')).not.toContain('/src/')
+  expect(readFileSync('_site/index.html', 'utf8')).not.toContain(
     '/first-essay/',
   )
 })
@@ -32,13 +33,7 @@ test('production excludes drafts and includes a usable writing index and feed', 
 test('publishing generates articles, pagination, feed entries, and sitemap links', () => {
   const root = test.info().outputPath('site')
   mkdirSync(root, { recursive: true })
-  for (const entry of [
-    'config.toml',
-    'templates',
-    'content',
-    'data',
-    'static',
-  ]) {
+  for (const entry of ['resources', 'content', 'data', 'public']) {
     cpSync(entry, path.join(root, entry), { recursive: true })
   }
   for (let i = 1; i <= 11; i++) {
@@ -47,7 +42,7 @@ test('publishing generates articles, pagination, feed entries, and sitemap links
       `+++\ntitle = "Published essay ${i}"\ndescription = "Publishing check."\ndate = 2026-10-${String(i).padStart(2, '0')}\n+++\n\nAn essay with **rendered Markdown**.\n`,
     )
   }
-  const configPath = path.join(root, 'config.toml')
+  const configPath = path.join(root, 'data/site.toml')
   writeFileSync(
     configPath,
     readFileSync(configPath, 'utf8').replace(
@@ -55,8 +50,17 @@ test('publishing generates articles, pagination, feed entries, and sitemap links
       'writing_coming_soon = false',
     ),
   )
-  execFileSync('zola', ['--root', root, 'build'], { stdio: 'pipe' })
-  const output = path.join(root, 'public')
+  const { target_directory } = JSON.parse(
+    execFileSync('cargo', [
+      'metadata',
+      '--locked',
+      '--format-version=1',
+      '--no-deps',
+    ]),
+  )
+  const binary = path.join(target_directory, 'debug', 'chambaz-tech')
+  execFileSync(binary, ['russet:build'], { cwd: root })
+  const output = path.join(root, '_site')
   const homepage = readFileSync(path.join(output, 'index.html'), 'utf8')
   expect(
     [...homepage.matchAll(/href="[^"]*\/writing\/published-(\d+)\/"/g)].map(
@@ -73,6 +77,19 @@ test('publishing generates articles, pagination, feed entries, and sitemap links
   expect(readFileSync(path.join(output, 'sitemap.xml'), 'utf8')).toContain(
     '/writing/published-11/',
   )
+  writeFileSync(
+    path.join(root, 'content/writing/undated.md'),
+    '+++\ntitle = "Undated"\n+++\n',
+  )
+  const invalid = spawnSync(binary, ['russet:build'], {
+    cwd: root,
+    encoding: 'utf8',
+  })
+  expect(invalid.status).toBe(1)
+  expect(invalid.stdout + invalid.stderr).toContain(
+    'undated.md: missing essay date',
+  )
+  expect(readFileSync(path.join(output, 'index.html'), 'utf8')).toBe(homepage)
 })
 
 test('Markdown preview works without JavaScript, including mobile navigation', async ({
@@ -114,7 +131,13 @@ test('theme persists between pages and mobile menu supports keyboard dismissal',
   await page.getByRole('button', { name: 'Switch to dark theme' }).click()
   await page.goto('/writing/first-essay/')
   await expect(page.locator('html')).toHaveClass('dark')
-  await expect(page.locator('#syntax-dark')).toHaveAttribute('media', 'all')
+  await expect(page.locator('pre > code.language-rust')).toContainText(
+    'fn main()',
+  )
+  await expect(page.locator('.prose pre')).toHaveCSS(
+    'background-color',
+    'rgb(36, 40, 34)',
+  )
   await page.locator('summary').click()
   await page.keyboard.press('Escape')
   await expect(page.locator('#mobile-nav')).not.toHaveAttribute('open')

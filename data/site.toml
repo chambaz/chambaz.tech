@@ -1,0 +1,11 @@
+base_url = "https://www.chambaz.tech"
+title = "Adam Chambers"
+description = "Creative engineering focussed on blockchain technology and decentralized applications."
+home_title = "Adam Chambers - Experience Engineer"
+
+[extra]
+writing_coming_soon = true
+navigation = [
+  { label = "Work", path = "/#work" },
+  { label = "Writing", path = "/#writing" },
+]
